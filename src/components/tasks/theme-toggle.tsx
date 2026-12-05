@@ -7,51 +7,65 @@ import { Button } from "@/components/ui/button";
 type ThemePreference = "system" | "light" | "dark";
 
 const STORAGE_KEY = "student-task-theme";
+const THEME_EVENT = "student-task-theme-change";
 
-function applyDocumentTheme(pref: ThemePreference, systemDark: boolean) {
+function readIsDark(): boolean {
+  if (typeof window === "undefined") return false;
+  const saved = (window.localStorage.getItem(STORAGE_KEY) ??
+    "system") as ThemePreference;
+  const systemDark = window.matchMedia
+    ? window.matchMedia("(prefers-color-scheme: dark)").matches
+    : false;
+  return saved === "dark" || (saved === "system" && systemDark);
+}
+
+function syncDocumentClass(isDark: boolean) {
+  if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const resolvedDark = pref === "dark" || (pref === "system" && systemDark);
-  root.classList.toggle("dark", resolvedDark);
-  root.classList.toggle("light", !resolvedDark);
+  root.classList.toggle("dark", isDark);
+  root.classList.toggle("light", !isDark);
+}
+
+function subscribeTheme(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+
+  const mediaQuery = window.matchMedia
+    ? window.matchMedia("(prefers-color-scheme: dark)")
+    : null;
+
+  const handleChange = () => {
+    syncDocumentClass(readIsDark());
+    onStoreChange();
+  };
+
+  mediaQuery?.addEventListener("change", handleChange);
+  window.addEventListener(THEME_EVENT, handleChange);
+  window.addEventListener("storage", handleChange);
+
+  return () => {
+    mediaQuery?.removeEventListener("change", handleChange);
+    window.removeEventListener(THEME_EVENT, handleChange);
+    window.removeEventListener("storage", handleChange);
+  };
 }
 
 export function ThemeToggle() {
-  const [isDark, setIsDark] = React.useState(false);
+  const isDark = React.useSyncExternalStore(
+    subscribeTheme,
+    readIsDark,
+    () => false,
+  );
 
   React.useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const saved = (window.localStorage.getItem(STORAGE_KEY) ??
-      "system") as ThemePreference;
-    const initialPref: ThemePreference =
-      saved === "light" || saved === "dark" ? saved : "system";
-
-    applyDocumentTheme(initialPref, mediaQuery.matches);
-    setIsDark(
-      initialPref === "dark" ||
-        (initialPref === "system" && mediaQuery.matches),
-    );
-
-    const handleSystemChange = (event: MediaQueryListEvent) => {
-      const currentPref = (window.localStorage.getItem(STORAGE_KEY) ??
-        "system") as ThemePreference;
-      if (currentPref === "system") {
-        applyDocumentTheme("system", event.matches);
-        setIsDark(event.matches);
-      }
-    };
-
-    mediaQuery.addEventListener("change", handleSystemChange);
-    return () => mediaQuery.removeEventListener("change", handleSystemChange);
-  }, []);
+    syncDocumentClass(isDark);
+  }, [isDark]);
 
   const handleToggle = () => {
     const nextDark = !isDark;
     const nextPref: ThemePreference = nextDark ? "dark" : "light";
     window.localStorage.setItem(STORAGE_KEY, nextPref);
-    applyDocumentTheme(nextPref, nextDark);
-    setIsDark(nextDark);
+    syncDocumentClass(nextDark);
+    window.dispatchEvent(new Event(THEME_EVENT));
   };
 
   return (

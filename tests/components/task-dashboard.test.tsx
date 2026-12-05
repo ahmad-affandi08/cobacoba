@@ -125,8 +125,12 @@ describe("TaskDashboard UI Component Flow", () => {
       expect(taskApiClient.createTask).toHaveBeenCalledTimes(1);
     });
 
+    const taskListSection = screen.getByRole("region", {
+      name: /Daftar Tugas Kuliah/i,
+    });
+
     expect(
-      await screen.findByText("Tugas Praktikum Algoritma"),
+      await within(taskListSection).findByText("Tugas Praktikum Algoritma"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("summary-total")).toHaveTextContent("1");
   });
@@ -148,17 +152,25 @@ describe("TaskDashboard UI Component Flow", () => {
       />,
     );
 
+    const taskListSection = screen.getByRole("region", {
+      name: /Daftar Tugas Kuliah/i,
+    });
+
     // Search filter
     const searchInput = screen.getByLabelText(/Cari Tugas atau Mata Kuliah/i);
     await user.type(searchInput, "Basis Data");
-    expect(screen.getByText("Desain ERD Sistem Akademik")).toBeInTheDocument();
     expect(
-      screen.queryByText("Makalah Keamanan Jaringan"),
+      within(taskListSection).getByText("Desain ERD Sistem Akademik"),
+    ).toBeInTheDocument();
+    expect(
+      within(taskListSection).queryByText("Makalah Keamanan Jaringan"),
     ).not.toBeInTheDocument();
 
     // Clear search
     await user.clear(searchInput);
-    expect(screen.getByText("Makalah Keamanan Jaringan")).toBeInTheDocument();
+    expect(
+      within(taskListSection).getByText("Makalah Keamanan Jaringan"),
+    ).toBeInTheDocument();
 
     // Click Delete -> Cancel first
     await user.click(
@@ -172,7 +184,9 @@ describe("TaskDashboard UI Component Flow", () => {
 
     await user.click(within(alertDialog).getByRole("button", { name: /Batal/i }));
     expect(taskApiClient.deleteTask).not.toHaveBeenCalled();
-    expect(screen.getByText("Makalah Keamanan Jaringan")).toBeInTheDocument();
+    expect(
+      within(taskListSection).getByText("Makalah Keamanan Jaringan"),
+    ).toBeInTheDocument();
 
     // Click Delete -> Confirm deletion
     await user.click(
