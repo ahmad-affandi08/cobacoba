@@ -233,18 +233,14 @@ export function TaskFormDialog({
                   {TASK_PRIORITY_VALUES.map((priorityVal) => {
                     const optionId = `${formId}-priority-${priorityVal}`;
                     return (
-                      <div
+                      <Label
                         key={priorityVal}
-                        className="flex min-h-8 items-center gap-2 rounded-md border border-ink-200 px-2.5 py-1.5 transition-colors has-data-checked:border-ink-900 has-data-checked:bg-ink-50 dark:border-ink-800 dark:has-data-checked:border-ink-200 dark:has-data-checked:bg-ink-800/60"
+                        htmlFor={optionId}
+                        className="flex min-h-8 cursor-pointer items-center gap-2 rounded-md border border-ink-200 px-2.5 py-1.5 text-xs font-normal transition-colors has-data-checked:border-ink-900 has-data-checked:bg-ink-50 dark:border-ink-800 dark:has-data-checked:border-ink-200 dark:has-data-checked:bg-ink-800/60"
                       >
                         <RadioGroupItem id={optionId} value={priorityVal} />
-                        <Label
-                          htmlFor={optionId}
-                          className="cursor-pointer text-xs font-normal"
-                        >
-                          {TASK_PRIORITY_LABELS[priorityVal]}
-                        </Label>
-                      </div>
+                        <span>{TASK_PRIORITY_LABELS[priorityVal]}</span>
+                      </Label>
                     );
                   })}
                 </RadioGroup>
@@ -270,18 +266,14 @@ export function TaskFormDialog({
                   {TASK_STATUS_VALUES.map((statusVal) => {
                     const optionId = `${formId}-status-${statusVal}`;
                     return (
-                      <div
+                      <Label
                         key={statusVal}
-                        className="flex min-h-8 items-center gap-2 rounded-md border border-ink-200 px-2.5 py-1.5 transition-colors has-data-checked:border-ink-900 has-data-checked:bg-ink-50 dark:border-ink-800 dark:has-data-checked:border-ink-200 dark:has-data-checked:bg-ink-800/60"
+                        htmlFor={optionId}
+                        className="flex min-h-8 cursor-pointer items-center gap-2 rounded-md border border-ink-200 px-2.5 py-1.5 text-xs font-normal transition-colors has-data-checked:border-ink-900 has-data-checked:bg-ink-50 dark:border-ink-800 dark:has-data-checked:border-ink-200 dark:has-data-checked:bg-ink-800/60"
                       >
                         <RadioGroupItem id={optionId} value={statusVal} />
-                        <Label
-                          htmlFor={optionId}
-                          className="cursor-pointer text-xs font-normal"
-                        >
-                          {TASK_STATUS_LABELS[statusVal]}
-                        </Label>
-                      </div>
+                        <span>{TASK_STATUS_LABELS[statusVal]}</span>
+                      </Label>
                     );
                   })}
                 </RadioGroup>

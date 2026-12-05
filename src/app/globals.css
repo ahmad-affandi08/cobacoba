@@ -149,6 +149,31 @@
   html {
     @apply font-sans;
   }
+  :where(
+    a[href],
+    button,
+    summary,
+    select,
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="submit"],
+    input[type="reset"],
+    input[type="button"],
+    [role="button"],
+    [role="tab"],
+    [role="combobox"],
+    [role="option"],
+    [role="radio"],
+    [role="checkbox"],
+    [role="menuitem"],
+    [role="switch"],
+    label[for]
+  ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
+  input[type="datetime-local"]:not(:disabled)::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
