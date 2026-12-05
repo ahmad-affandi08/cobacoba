@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+}
+
+enum TaskStatus {
+  todo
+  in_progress
+  done
+}
+
+model Course {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  name      String   @unique(map: "uq_courses_name") @db.VarChar(120)
+  colorCode String?  @map("color_code") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at")
+  tasks     Task[]
+
+  @@map("courses")
+}
+
+model Task {
+  id          Int          @id @default(autoincrement()) @db.UnsignedInt
+  courseId    Int          @map("course_id") @db.UnsignedInt
+  title       String       @db.VarChar(200)
+  description String?      @db.Text
+  deadline    DateTime     @db.DateTime(0)
+  priority    TaskPriority @default(medium)
+  status      TaskStatus   @default(todo)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([deadline], map: "idx_tasks_deadline")
+  @@index([status], map: "idx_tasks_status")
+  @@index([courseId], map: "idx_tasks_course_id")
+  @@map("tasks")
+}
+
