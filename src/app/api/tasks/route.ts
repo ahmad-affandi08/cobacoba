@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 import { ZodError } from "zod";
 import {
   createTaskSchema,
@@ -9,6 +10,13 @@ import {
 import { DatabaseServiceError, taskService } from "@/services/task.service";
 
 export async function GET(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Sesi berakhir. Silakan masuk lagi." },
+      { status: 401 },
+    );
+  }
   try {
     const { searchParams } = new URL(request.url);
     const rawStatus = searchParams.get("status");
@@ -26,7 +34,7 @@ export async function GET(request: Request) {
         : undefined;
     const sort = rawSort ? taskSortSchema.parse(rawSort) : undefined;
 
-    const result = await taskService.listTasksWithSummary({
+    const result = await taskService.listTasksWithSummary(user.id, {
       status,
       priority,
       search,
@@ -55,10 +63,17 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Sesi berakhir. Silakan masuk lagi." },
+      { status: 401 },
+    );
+  }
   try {
     const body: unknown = await request.json();
     const validated = createTaskSchema.parse(body);
-    const created = await taskService.createTask(validated);
+    const created = await taskService.createTask(user.id, validated);
     return NextResponse.json({ task: created }, { status: 201 });
   } catch (err) {
     if (err instanceof ZodError) {

@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Contoh konfigurasi (tanpa rahasia) boleh masuk Git
+!.env.example

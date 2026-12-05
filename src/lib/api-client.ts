@@ -7,6 +7,13 @@ import type {
   TaskStatusValue,
   UpdateTaskInput,
 } from "@/lib/validations/task";
+import { fromDateTimeLocalValue } from "@/lib/deadline";
+
+// The form gives wall-clock time ("2026-12-20T10:00"); resolve it in the browser's
+// time zone, because the server (UTC on Vercel) would read it as UTC.
+function withInstantDeadline<T extends { deadline: string }>(input: T): T {
+  return { ...input, deadline: fromDateTimeLocalValue(input.deadline) };
+}
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -32,6 +39,12 @@ async function requestJson<T>(
     const payload = (await response.json().catch(() => ({}))) as {
       error?: string;
     } & T;
+
+    if (response.status === 401 && typeof window !== "undefined") {
+      // Full reload on purpose: the session is gone, and so is any client state worth keeping.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/login");
+    }
 
     if (!response.ok) {
       throw new Error(
@@ -81,7 +94,7 @@ export const taskApiClient = {
   async createTask(input: CreateTaskInput): Promise<TaskItemDTO> {
     const data = await requestJson<{ task: TaskItemDTO }>("/api/tasks", {
       method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify(withInstantDeadline(input)),
     });
     return data.task;
   },
@@ -89,7 +102,7 @@ export const taskApiClient = {
   async updateTask(id: number, input: UpdateTaskInput): Promise<TaskItemDTO> {
     const data = await requestJson<{ task: TaskItemDTO }>(`/api/tasks/${id}`, {
       method: "PUT",
-      body: JSON.stringify(input),
+      body: JSON.stringify(withInstantDeadline(input)),
     });
     return data.task;
   },

@@ -141,7 +141,7 @@ function wrapDbError(action: string, err: unknown): never {
   }
   console.error(`[TaskService] Failed to ${action}:`, err);
   throw new DatabaseServiceError(
-    `Gagal ${action}. Pastikan koneksi database MySQL aktif dan terkonfigurasi dengan benar.`,
+    `Gagal ${action}. Pastikan koneksi database Supabase aktif dan terkonfigurasi dengan benar.`,
     { cause: err },
   );
 }
@@ -157,10 +157,12 @@ export interface TaskFilterOptions {
 export function createTaskService(db: PrismaClient = prisma) {
   return {
     async listTasksWithSummary(
+      userId: string,
       filters: TaskFilterOptions = {},
     ): Promise<TaskListResponseDTO> {
       try {
         const allRecords = await db.task.findMany({
+          where: { userId },
           include: { course: true },
           orderBy: [{ deadline: "asc" }, { id: "desc" }],
         });
@@ -168,6 +170,7 @@ export function createTaskService(db: PrismaClient = prisma) {
         let courses: CourseOptionDTO[] = [];
         if (typeof db.course.findMany === "function") {
           const courseRows = await db.course.findMany({
+            where: { userId },
             orderBy: { name: "asc" },
           });
           courses = courseRows.map((c) => ({
@@ -221,16 +224,20 @@ export function createTaskService(db: PrismaClient = prisma) {
       }
     },
 
-    async createTask(rawInput: CreateTaskInput): Promise<TaskItemDTO> {
+    async createTask(
+      userId: string,
+      rawInput: CreateTaskInput,
+    ): Promise<TaskItemDTO> {
       const parsed = createTaskSchema.parse(rawInput);
       const deadlineIso = fromDateTimeLocalValue(parsed.deadline);
       const assignedColor = pickCourseColor(parsed.courseName);
 
       try {
         const course = await db.course.upsert({
-          where: { name: parsed.courseName },
+          where: { userId_name: { userId, name: parsed.courseName } },
           update: {},
           create: {
+            userId,
             name: parsed.courseName,
             colorCode: assignedColor,
           },
@@ -238,6 +245,7 @@ export function createTaskService(db: PrismaClient = prisma) {
 
         const created = await db.task.create({
           data: {
+            userId,
             courseId: course.id,
             title: parsed.title,
             description: parsed.description ? parsed.description : null,
@@ -254,21 +262,26 @@ export function createTaskService(db: PrismaClient = prisma) {
       }
     },
 
-    async updateTask(id: number, rawInput: UpdateTaskInput): Promise<TaskItemDTO> {
+    async updateTask(
+      userId: string,
+      id: number,
+      rawInput: UpdateTaskInput,
+    ): Promise<TaskItemDTO> {
       const parsed = updateTaskSchema.parse(rawInput);
       const deadlineIso = fromDateTimeLocalValue(parsed.deadline);
       const assignedColor = pickCourseColor(parsed.courseName);
 
       try {
         const existing = await db.task.findUnique({ where: { id } });
-        if (!existing) {
+        if (!existing || existing.userId !== userId) {
           throw new TaskNotFoundError(id);
         }
 
         const course = await db.course.upsert({
-          where: { name: parsed.courseName },
+          where: { userId_name: { userId, name: parsed.courseName } },
           update: {},
           create: {
+            userId,
             name: parsed.courseName,
             colorCode: assignedColor,
           },
@@ -294,6 +307,7 @@ export function createTaskService(db: PrismaClient = prisma) {
     },
 
     async updateTaskStatus(
+      userId: string,
       id: number,
       rawInput: UpdateTaskStatusInput,
     ): Promise<TaskItemDTO> {
@@ -301,7 +315,7 @@ export function createTaskService(db: PrismaClient = prisma) {
 
       try {
         const existing = await db.task.findUnique({ where: { id } });
-        if (!existing) {
+        if (!existing || existing.userId !== userId) {
           throw new TaskNotFoundError(id);
         }
 
@@ -317,10 +331,10 @@ export function createTaskService(db: PrismaClient = prisma) {
       }
     },
 
-    async deleteTask(id: number): Promise<void> {
+    async deleteTask(userId: string, id: number): Promise<void> {
       try {
         const existing = await db.task.findUnique({ where: { id } });
-        if (!existing) {
+        if (!existing || existing.userId !== userId) {
           throw new TaskNotFoundError(id);
         }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 import { ZodError } from "zod";
 import { updateTaskStatusSchema } from "@/lib/validations/task";
 import {
@@ -12,6 +13,13 @@ interface RouteContext {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Sesi berakhir. Silakan masuk lagi." },
+      { status: 401 },
+    );
+  }
   const { id: rawId } = await context.params;
   const id = Number.parseInt(rawId, 10);
   if (!Number.isInteger(id) || id <= 0) {
@@ -24,7 +32,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const body: unknown = await request.json();
     const validated = updateTaskStatusSchema.parse(body);
-    const updated = await taskService.updateTaskStatus(id, validated);
+    const updated = await taskService.updateTaskStatus(user.id, id, validated);
     return NextResponse.json({ task: updated }, { status: 200 });
   } catch (err) {
     if (err instanceof ZodError) {

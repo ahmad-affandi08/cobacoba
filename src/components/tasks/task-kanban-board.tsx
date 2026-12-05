@@ -1,8 +1,5 @@
 "use client";
 
-import * as React from "react";
-import { CheckCircle2Icon, CircleDashedIcon, ClockIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { TaskCard } from "@/components/tasks/task-card";
 import {
   TASK_STATUS_LABELS,
@@ -19,32 +16,16 @@ interface TaskKanbanBoardProps {
   onDeleteRequest: (task: TaskItemDTO) => void;
 }
 
-const COLUMN_META: Record<
-  TaskStatusValue,
-  {
-    Icon: React.ElementType;
-    headerAccent: string;
-    emptyText: string;
-  }
-> = {
-  todo: {
-    Icon: CircleDashedIcon,
-    headerAccent:
-      "border-slate-200 bg-slate-100/80 text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200",
-    emptyText: "Tidak ada tugas yang belum dikerjakan.",
-  },
-  in_progress: {
-    Icon: ClockIcon,
-    headerAccent:
-      "border-blue-200 bg-blue-50/80 text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200",
-    emptyText: "Belum ada tugas yang sedang dikerjakan.",
-  },
-  done: {
-    Icon: CheckCircle2Icon,
-    headerAccent:
-      "border-emerald-200 bg-emerald-50/80 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200",
-    emptyText: "Belum ada tugas yang selesai.",
-  },
+const COLUMN_DOT: Record<TaskStatusValue, string> = {
+  todo: "border border-ink-400 bg-transparent dark:border-ink-500",
+  in_progress: "bg-blue-500",
+  done: "bg-emerald-500",
+};
+
+const COLUMN_EMPTY_COPY: Record<TaskStatusValue, string> = {
+  todo: "Tidak ada tugas yang belum dikerjakan.",
+  in_progress: "Belum ada tugas yang sedang dikerjakan.",
+  done: "Belum ada tugas yang selesai.",
 };
 
 export function TaskKanbanBoard({
@@ -57,42 +38,40 @@ export function TaskKanbanBoard({
   const grouped = Object.groupBy(tasks, (task) => task.status);
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       {TASK_STATUS_VALUES.map((statusKey) => {
         const columnTasks = grouped[statusKey] ?? [];
-        const { Icon, headerAccent, emptyText } = COLUMN_META[statusKey];
 
         return (
           <section
             key={statusKey}
             aria-label={`Kolom ${TASK_STATUS_LABELS[statusKey]}`}
-            className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-slate-100/50 p-3 dark:border-slate-800 dark:bg-slate-900/50"
+            className="flex flex-col gap-2.5 rounded-xl border border-ink-200/70 bg-ink-100/40 p-3 dark:border-ink-800/80 dark:bg-ink-900/40"
           >
-            <div
-              className={`flex items-center justify-between rounded-lg border px-3 py-2 ${headerAccent}`}
-            >
-              <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
-                <Icon className="size-4" aria-hidden="true" />
+            <div className="flex items-center justify-between px-1 py-1">
+              <h3 className="inline-flex items-center gap-2 text-xs font-medium text-ink-700 dark:text-ink-300">
+                <span
+                  aria-hidden="true"
+                  className={`size-2 rounded-full ${COLUMN_DOT[statusKey]}`}
+                />
                 {TASK_STATUS_LABELS[statusKey]}
               </h3>
-              <Badge
-                variant="secondary"
-                className="min-h-5 px-2 text-xs font-semibold"
-              >
+              <span className="text-xs tabular-nums text-ink-400 dark:text-ink-500">
                 {columnTasks.length}
-              </Badge>
+              </span>
             </div>
 
             {columnTasks.length === 0 ? (
-              <div className="flex min-h-32 items-center justify-center rounded-lg border border-dashed border-slate-300/80 bg-white/60 p-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-400">
-                {emptyText}
+              <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed border-ink-200/90 px-4 py-6 text-center text-xs text-ink-400 dark:border-ink-800 dark:text-ink-500">
+                {COLUMN_EMPTY_COPY[statusKey]}
               </div>
             ) : (
-              <ul role="list" className="flex list-none flex-col gap-3">
+              <ul role="list" className="flex list-none flex-col gap-2.5">
                 {columnTasks.map((task) => (
                   <li key={task.id}>
                     <TaskCard
                       task={task}
+                      variant="board"
                       isUpdatingStatus={updatingTaskIds.has(task.id)}
                       onStatusChange={onStatusChange}
                       onEdit={onEdit}
@@ -108,4 +87,3 @@ export function TaskKanbanBoard({
     </div>
   );
 }
-

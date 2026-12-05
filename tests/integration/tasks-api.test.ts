@@ -4,6 +4,7 @@ import { createTaskService, TaskNotFoundError } from "@/services/task.service";
 
 interface InMemoryCourse {
   id: number;
+  userId: string;
   name: string;
   colorCode: string | null;
   createdAt: Date;
@@ -11,6 +12,7 @@ interface InMemoryCourse {
 
 interface InMemoryTask {
   id: number;
+  userId: string;
   courseId: number;
   title: string;
   description: string | null;
@@ -34,16 +36,18 @@ function createFakePrismaClient() {
           where,
           create,
         }: {
-          where: { name: string };
+          where: { userId_name: { userId: string; name: string } };
           update: Record<string, never>;
-          create: { name: string };
+          create: { userId: string; name: string };
         }) => {
+          const { userId, name } = where.userId_name;
           const found = [...courses.values()].find(
-            (c) => c.name.toLowerCase() === where.name.toLowerCase(),
+            (c) => c.userId === userId && c.name.toLowerCase() === name.toLowerCase(),
           );
           if (found) return found;
           const created: InMemoryCourse = {
             id: courseSeq++,
+            userId: create.userId,
             name: create.name,
             colorCode: null,
             createdAt: new Date(),
@@ -54,8 +58,8 @@ function createFakePrismaClient() {
       ),
     },
     task: {
-      findMany: vi.fn(async () => {
-        return [...tasks.values()].map((t) => ({
+      findMany: vi.fn(async ({ where }: { where: { userId: string } }) => {
+        return [...tasks.values()].filter((t) => t.userId === where.userId).map((t) => ({
           ...t,
           course: courses.get(t.courseId)!,
         }));
@@ -116,6 +120,9 @@ function createFakePrismaClient() {
   return fakeDb as unknown as PrismaClient;
 }
 
+const USER = "11111111-1111-1111-1111-111111111111";
+const OTHER_USER = "22222222-2222-2222-2222-222222222222";
+
 describe("Task Domain Service & CRUD Flow", () => {
   let service: ReturnType<typeof createTaskService>;
 
@@ -126,7 +133,7 @@ describe("Task Domain Service & CRUD Flow", () => {
   it("creates tasks, auto-upserts courses, computes dashboard summary, filters, updates, and deletes", async () => {
     const fixedNow = new Date("2026-11-28T10:00:00.000Z");
 
-    const task1 = await service.createTask({
+    const task1 = await service.createTask(USER, {
       title: "Analisis SRS Proyek",
       courseName: "Rekayasa Perangkat Lunak",
       description: "Bab 1 sampai 4",
@@ -135,7 +142,7 @@ describe("Task Domain Service & CRUD Flow", () => {
       status: "todo",
     });
 
-    const task2 = await service.createTask({
+    const task2 = await service.createTask(USER, {
       title: "Implementasi Next.js",
       courseName: "Rekayasa Perangkat Lunak",
       description: "Setup Prisma & shadcn",
@@ -147,7 +154,7 @@ describe("Task Domain Service & CRUD Flow", () => {
     // Both tasks share the same auto-upserted course ID
     expect(task1.courseId).toBe(task2.courseId);
 
-    const listAll = await service.listTasksWithSummary({ now: fixedNow });
+    const listAll = await service.listTasksWithSummary(USER, { now: fixedNow });
     expect(listAll.summary).toEqual({
       total: 2,
       todo: 1,
@@ -157,12 +164,12 @@ describe("Task Domain Service & CRUD Flow", () => {
     });
 
     // Quick status update -> overdue count should drop to 0 once done!
-    const completedTask1 = await service.updateTaskStatus(task1.id, {
+    const completedTask1 = await service.updateTaskStatus(USER, task1.id, {
       status: "done",
     });
     expect(completedTask1.status).toBe("done");
 
-    const afterDone = await service.listTasksWithSummary({
+    const afterDone = await service.listTasksWithSummary(USER, {
       status: "in_progress",
       now: fixedNow,
     });
@@ -173,7 +180,7 @@ describe("Task Domain Service & CRUD Flow", () => {
     expect(afterDone.tasks[0].id).toBe(task2.id);
 
     // Full edit task
-    const edited = await service.updateTask(task2.id, {
+    const edited = await service.updateTask(USER, task2.id, {
       title: "Implementasi Fullstack Next.js",
       courseName: "Pemrograman Web",
       description: "Tambah fitur filter",
@@ -186,18 +193,18 @@ describe("Task Domain Service & CRUD Flow", () => {
     expect(edited.courseId).not.toBe(task1.courseId);
 
     // Delete task
-    await service.deleteTask(task1.id);
-    const afterDelete = await service.listTasksWithSummary({ now: fixedNow });
+    await service.deleteTask(USER, task1.id);
+    const afterDelete = await service.listTasksWithSummary(USER, { now: fixedNow });
     expect(afterDelete.summary.total).toBe(1);
 
     // Deleting non-existent task throws TaskNotFoundError
-    await expect(service.deleteTask(999)).rejects.toBeInstanceOf(
+    await expect(service.deleteTask(USER, 999)).rejects.toBeInstanceOf(
       TaskNotFoundError,
     );
   });
 
   it("assigns deterministic course colors and sorts active tasks by priority or deadline (FR-09)", async () => {
-    const lowSoon = await service.createTask({
+    const lowSoon = await service.createTask(USER, {
       title: "Kuis Mingguan",
       courseName: "Jaringan Komputer",
       deadline: "2026-12-06T08:00:00.000Z",
@@ -205,7 +212,7 @@ describe("Task Domain Service & CRUD Flow", () => {
       status: "todo",
     });
 
-    const highLater = await service.createTask({
+    const highLater = await service.createTask(USER, {
       title: "Proyek Akhir Semester",
       courseName: "Kecerdasan Buatan",
       deadline: "2026-12-12T08:00:00.000Z",
@@ -216,17 +223,38 @@ describe("Task Domain Service & CRUD Flow", () => {
     expect(lowSoon.courseColor).toBeTruthy();
     expect(highLater.courseColor).toBeTruthy();
 
-    const byDeadline = await service.listTasksWithSummary({ sort: "deadline" });
+    const byDeadline = await service.listTasksWithSummary(USER, { sort: "deadline" });
     expect(byDeadline.tasks.map((t) => t.id)).toEqual([
       lowSoon.id,
       highLater.id,
     ]);
 
-    const byPriority = await service.listTasksWithSummary({ sort: "priority" });
+    const byPriority = await service.listTasksWithSummary(USER, { sort: "priority" });
     expect(byPriority.tasks.map((t) => t.id)).toEqual([
       highLater.id,
       lowSoon.id,
     ]);
   });
-});
 
+  it("keeps each user's tasks private", async () => {
+    const mine = await service.createTask(USER, {
+      title: "Tugas Pribadi",
+      courseName: "Basis Data",
+      deadline: "2026-12-10T08:00:00.000Z",
+      priority: "medium",
+      status: "todo",
+    });
+
+    const theirs = await service.listTasksWithSummary(OTHER_USER);
+    expect(theirs.tasks).toHaveLength(0);
+    expect(theirs.summary.total).toBe(0);
+
+    await expect(service.deleteTask(OTHER_USER, mine.id)).rejects.toBeInstanceOf(TaskNotFoundError);
+    await expect(
+      service.updateTaskStatus(OTHER_USER, mine.id, { status: "done" }),
+    ).rejects.toBeInstanceOf(TaskNotFoundError);
+
+    const stillMine = await service.listTasksWithSummary(USER);
+    expect(stillMine.tasks[0].status).toBe("todo");
+  });
+});

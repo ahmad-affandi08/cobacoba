@@ -1,6 +1,9 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { TaskDashboard } from "@/components/tasks/task-dashboard";
+import { DashboardSkeleton, TaskDashboard } from "@/components/tasks/task-dashboard";
+import { signOut } from "@/app/login/actions";
+import { getCurrentUser } from "@/lib/supabase/server";
 import type {
   CourseOptionDTO,
   TaskItemDTO,
@@ -18,6 +21,8 @@ const EMPTY_SUMMARY: TaskSummaryDTO = {
 
 async function InitialTaskLoader() {
   await connection();
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
 
   let tasks: TaskItemDTO[] = [];
   let summary: TaskSummaryDTO = EMPTY_SUMMARY;
@@ -25,7 +30,7 @@ async function InitialTaskLoader() {
   let dbError: string | null = null;
 
   try {
-    const result = await taskService.listTasksWithSummary();
+    const result = await taskService.listTasksWithSummary(user.id);
     tasks = result.tasks;
     summary = result.summary;
     courses = result.courses ?? [];
@@ -33,7 +38,7 @@ async function InitialTaskLoader() {
     dbError =
       err instanceof DatabaseServiceError
         ? err.message
-        : "Tidak dapat terhubung ke server database MySQL.";
+        : "Tidak dapat terhubung ke database.";
   }
 
   return (
@@ -42,41 +47,15 @@ async function InitialTaskLoader() {
       initialSummary={summary}
       initialCourses={courses}
       initialDbError={dbError}
+      userEmail={user.email}
+      signOutAction={signOut}
     />
-  );
-}
-
-function DashboardLoadingFallback() {
-  return (
-    <div className="min-h-screen bg-slate-50/70 dark:bg-slate-950">
-      <div className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6 dark:border-slate-800 dark:bg-slate-950">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div className="h-9 w-52 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
-          <div className="h-9 w-32 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
-        </div>
-      </div>
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="min-h-28 animate-pulse rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-            />
-          ))}
-        </div>
-        <div className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
-        <div className="space-y-3">
-          <div className="h-32 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
-          <div className="h-32 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
-        </div>
-      </div>
-    </div>
   );
 }
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<DashboardLoadingFallback />}>
+    <Suspense fallback={<DashboardSkeleton />}>
       <InitialTaskLoader />
     </Suspense>
   );

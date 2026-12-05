@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum TaskPriority {
@@ -20,21 +21,24 @@ enum TaskStatus {
 }
 
 model Course {
-  id        Int      @id @default(autoincrement()) @db.UnsignedInt
-  name      String   @unique(map: "uq_courses_name") @db.VarChar(120)
+  id        Int      @id @default(autoincrement())
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(120)
   colorCode String?  @map("color_code") @db.VarChar(20)
   createdAt DateTime @default(now()) @map("created_at")
   tasks     Task[]
 
+  @@unique([userId, name], map: "uq_courses_user_name")
   @@map("courses")
 }
 
 model Task {
-  id          Int          @id @default(autoincrement()) @db.UnsignedInt
-  courseId    Int          @map("course_id") @db.UnsignedInt
+  id          Int          @id @default(autoincrement())
+  userId      String       @map("user_id") @db.Uuid
+  courseId    Int          @map("course_id")
   title       String       @db.VarChar(200)
   description String?      @db.Text
-  deadline    DateTime     @db.DateTime(0)
+  deadline    DateTime
   priority    TaskPriority @default(medium)
   status      TaskStatus   @default(todo)
   createdAt   DateTime     @default(now()) @map("created_at")
@@ -45,6 +49,7 @@ model Task {
   @@index([deadline], map: "idx_tasks_deadline")
   @@index([status], map: "idx_tasks_status")
   @@index([courseId], map: "idx_tasks_course_id")
+  @@index([userId], map: "idx_tasks_user_id")
   @@map("tasks")
 }
 

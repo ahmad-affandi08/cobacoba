@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2Icon, Trash2Icon } from "lucide-react";
+import { Loader2Icon } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,7 +9,6 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { TaskItemDTO } from "@/lib/validations/task";
@@ -38,31 +37,38 @@ export function DeleteTaskDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogMedia className="bg-rose-50 text-rose-600">
-            <Trash2Icon className="size-5" aria-hidden="true" />
-          </AlertDialogMedia>
           <AlertDialogTitle>Hapus tugas ini?</AlertDialogTitle>
           <AlertDialogDescription>
-            Apakah Anda yakin ingin menghapus tugas{" "}
-            <strong className="font-semibold text-slate-900">
+            Tugas{" "}
+            <strong className="font-medium text-ink-900 dark:text-ink-100">
               {taskToDelete?.title}
             </strong>{" "}
-            ({taskToDelete?.courseName})? Tindakan ini tidak dapat dibatalkan.
+            ({taskToDelete?.courseName}) akan dihapus permanen dan tidak dapat
+            dikembalikan.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting} className="min-h-9">
+          <AlertDialogCancel
+            variant="ghost"
+            size="sm"
+            disabled={isDeleting}
+            className="min-h-8"
+          >
             Batal
           </AlertDialogCancel>
           <AlertDialogAction
             type="button"
             variant="destructive"
+            size="sm"
             disabled={isDeleting}
             onClick={() => void onConfirmDelete()}
-            className="min-h-9 bg-rose-600 text-white hover:bg-rose-700"
+            className="min-h-8 bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500"
           >
             {isDeleting && (
-              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+              <Loader2Icon
+                className="size-3.5 animate-spin"
+                aria-hidden="true"
+              />
             )}
             Ya, Hapus Tugas
           </AlertDialogAction>
@@ -71,4 +77,3 @@ export function DeleteTaskDialog({
     </AlertDialog>
   );
 }
-

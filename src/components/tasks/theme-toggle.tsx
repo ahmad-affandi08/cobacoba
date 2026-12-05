@@ -71,17 +71,17 @@ export function ThemeToggle() {
   return (
     <Button
       type="button"
-      variant="outline"
-      size="sm"
+      variant="ghost"
+      size="icon"
       onClick={handleToggle}
       aria-pressed={isDark}
       aria-label={isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
-      className="min-h-9 px-2.5"
+      className="text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50"
     >
       {isDark ? (
-        <SunIcon className="size-4 text-amber-400" aria-hidden="true" />
+        <SunIcon className="size-4" aria-hidden="true" />
       ) : (
-        <MoonIcon className="size-4 text-slate-600" aria-hidden="true" />
+        <MoonIcon className="size-4" aria-hidden="true" />
       )}
       <span className="sr-only">
         {isDark ? "Mode Gelap Aktif" : "Mode Terang Aktif"}

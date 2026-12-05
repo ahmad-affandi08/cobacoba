@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 import { ZodError } from "zod";
 import { updateTaskSchema } from "@/lib/validations/task";
 import {
@@ -20,6 +21,13 @@ function parseTaskId(rawId: string): number | null {
 }
 
 export async function PUT(request: Request, context: RouteContext) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Sesi berakhir. Silakan masuk lagi." },
+      { status: 401 },
+    );
+  }
   const { id: rawId } = await context.params;
   const id = parseTaskId(rawId);
   if (!id) {
@@ -32,7 +40,7 @@ export async function PUT(request: Request, context: RouteContext) {
   try {
     const body: unknown = await request.json();
     const validated = updateTaskSchema.parse(body);
-    const updated = await taskService.updateTask(id, validated);
+    const updated = await taskService.updateTask(user.id, id, validated);
     return NextResponse.json({ task: updated }, { status: 200 });
   } catch (err) {
     if (err instanceof ZodError) {
@@ -64,6 +72,13 @@ export async function PUT(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Sesi berakhir. Silakan masuk lagi." },
+      { status: 401 },
+    );
+  }
   const { id: rawId } = await context.params;
   const id = parseTaskId(rawId);
   if (!id) {
@@ -74,7 +89,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
   }
 
   try {
-    await taskService.deleteTask(id);
+    await taskService.deleteTask(user.id, id);
     return NextResponse.json(
       { message: "Tugas berhasil dihapus." },
       { status: 200 },

@@ -3,21 +3,23 @@
 import * as React from "react";
 import {
   AlertTriangleIcon,
-  ClipboardCheckIcon,
   DownloadIcon,
-  GraduationCapIcon,
+  LogOutIcon,
   PlusIcon,
   RefreshCwIcon,
-  SearchXIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DeleteTaskDialog } from "@/components/tasks/delete-task-dialog";
-import { SummaryCards } from "@/components/tasks/summary-cards";
 import { TaskCard } from "@/components/tasks/task-card";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import { TaskKanbanBoard } from "@/components/tasks/task-kanban-board";
+import { TaskOverview } from "@/components/tasks/task-overview";
 import { ThemeToggle } from "@/components/tasks/theme-toggle";
+import {
+  EmptyNotebookIllustration,
+  NoResultsIllustration,
+} from "@/components/illustrations";
 import {
   TaskToolbar,
   type PriorityFilterValue,
@@ -43,6 +45,28 @@ interface TaskDashboardProps {
   initialSummary: TaskSummaryDTO;
   initialCourses?: CourseOptionDTO[];
   initialDbError?: string | null;
+  userEmail?: string;
+  signOutAction?: () => Promise<void>;
+}
+
+const subscribeNoop = () => () => {};
+
+export function DashboardSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Memuat tugas" className="mx-auto w-full max-w-5xl space-y-6 px-4 py-10 sm:px-6">
+      <div className="h-4 w-40 animate-pulse rounded bg-ink-200/80 dark:bg-ink-800" />
+      <div className="h-12 w-3/4 animate-pulse rounded bg-ink-200/80 dark:bg-ink-800" />
+      <div className="h-28 w-full animate-pulse rounded bg-ink-200/50 dark:bg-ink-800/60" />
+      <div className="h-64 w-full animate-pulse rounded bg-ink-200/50 dark:bg-ink-800/60" />
+    </div>
+  );
+}
+
+// Every date on this screen is shown in the browser's time zone, which the server
+// (UTC on Vercel) can't know, so the dashboard renders only after hydration.
+export function TaskDashboard(props: TaskDashboardProps) {
+  const hydrated = React.useSyncExternalStore(subscribeNoop, () => true, () => false);
+  return hydrated ? <TaskDashboardView {...props} /> : <DashboardSkeleton />;
 }
 
 function recalculateClientSummary(tasks: TaskItemDTO[]): TaskSummaryDTO {
@@ -96,11 +120,24 @@ function sortTasksClient(
   });
 }
 
-export function TaskDashboard({
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    target.isContentEditable
+  );
+}
+
+function TaskDashboardView({
   initialTasks,
   initialSummary,
   initialCourses = [],
   initialDbError = null,
+  userEmail,
+  signOutAction,
 }: TaskDashboardProps) {
   const [allTasks, setAllTasks] = React.useState<TaskItemDTO[]>(initialTasks);
   const [summary, setSummary] = React.useState<TaskSummaryDTO>(initialSummary);
@@ -129,6 +166,35 @@ export function TaskDashboard({
   const [updatingTaskIds, setUpdatingTaskIds] = React.useState<Set<number>>(
     () => new Set(),
   );
+
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        formOpen ||
+        taskToDelete !== null ||
+        isEditableTarget(event.target)
+      ) {
+        return;
+      }
+
+      if (event.key === "n" || event.key === "N") {
+        event.preventDefault();
+        setEditingTask(null);
+        setFormOpen(true);
+      } else if (event.key === "/") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [formOpen, taskToDelete]);
 
   const courseSuggestions = React.useMemo(() => {
     const names = new Set<string>(knownCourses);
@@ -207,7 +273,7 @@ export function TaskDashboard({
       return;
     }
     exportTasksToCsv(filteredTasks);
-    toast.success(`${filteredTasks.length} tugas berhasil diekspor ke CSV.`);
+    toast.success(`${filteredTasks.length} tugas diekspor ke CSV.`);
   };
 
   const handleSubmitTask = async (values: TaskFormValues, taskId?: number) => {
@@ -217,11 +283,11 @@ export function TaskDashboard({
         syncWithNextTasks(
           allTasks.map((t) => (t.id === taskId ? updated : t)),
         );
-        toast.success("Data tugas berhasil diperbarui.");
+        toast.success("Perubahan disimpan.");
       } else {
         const created = await taskApiClient.createTask(values);
         syncWithNextTasks([...allTasks, created]);
-        toast.success("Tugas kuliah baru berhasil ditambahkan.");
+        toast.success("Tugas ditambahkan.");
       }
       setDbError(null);
       setFormOpen(false);
@@ -242,7 +308,7 @@ export function TaskDashboard({
       const updated = await taskApiClient.updateTaskStatus(task.id, nextStatus);
       syncWithNextTasks(allTasks.map((t) => (t.id === task.id ? updated : t)));
       toast.success(
-        `Status "${task.title}" diubah menjadi ${TASK_STATUS_LABELS[nextStatus]}.`,
+        `"${task.title}" → ${TASK_STATUS_LABELS[nextStatus]}`,
       );
     } catch (err) {
       const msg =
@@ -263,7 +329,7 @@ export function TaskDashboard({
     try {
       await taskApiClient.deleteTask(taskToDelete.id);
       syncWithNextTasks(allTasks.filter((t) => t.id !== taskToDelete.id));
-      toast.success(`Tugas "${taskToDelete.title}" telah dihapus.`);
+      toast.success(`"${taskToDelete.title}" dihapus.`);
       setTaskToDelete(null);
     } catch (err) {
       const msg =
@@ -276,102 +342,96 @@ export function TaskDashboard({
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-900">
-              <GraduationCapIcon className="size-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h1
-                id="dashboard-heading"
-                tabIndex={-1}
-                className="text-lg font-semibold tracking-tight text-balance text-slate-900 outline-none sm:text-xl dark:text-slate-50"
-              >
-                Student Task Manager
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Kelola tugas kuliah &amp; pantau deadline akademik
-              </p>
-            </div>
-          </div>
+      <header className="border-b border-ink-200 bg-background dark:border-ink-800">
+        <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <h1
+            id="dashboard-heading"
+            tabIndex={-1}
+            className="text-lg font-extrabold tracking-[-0.03em] text-ink-900 outline-none dark:text-ink-50"
+          >
+            Tugas Kuliah
+          </h1>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            {userEmail && (
+              <span className="me-2 hidden max-w-48 truncate text-xs text-ink-500 md:inline dark:text-ink-400">
+                {userEmail}
+              </span>
+            )}
             <ThemeToggle />
             {allTasks.length > 0 && (
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
+                variant="ghost"
+                size="icon"
                 onClick={handleExportCsv}
-                aria-label="Ekspor daftar tugas ke CSV"
-                className="min-h-9 px-3"
+                aria-label="Unduh daftar tugas (CSV)"
+                title="Unduh daftar tugas (CSV)"
+                className="text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50"
               >
-                <DownloadIcon className="size-3.5" aria-hidden="true" />
-                <span className="hidden md:inline">Ekspor CSV</span>
+                <DownloadIcon className="size-4" aria-hidden="true" />
               </Button>
             )}
             <Button
               type="button"
-              variant="outline"
-              size="sm"
+              variant="ghost"
+              size="icon"
               onClick={() => void handleRefresh()}
               disabled={isRefreshing}
               aria-label="Muat ulang daftar tugas"
-              className="min-h-9 px-3"
+              title="Muat ulang"
+              className="text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50"
             >
               <RefreshCwIcon
-                className={`size-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                className={`size-4 ${isRefreshing ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              <span className="hidden sm:inline">Muat Ulang</span>
             </Button>
-            <Button
-              type="button"
-              onClick={openCreateModal}
-              className="min-h-9 gap-1.5 px-3.5 font-medium"
-            >
-              <PlusIcon className="size-4" aria-hidden="true" />
-              Tambah Tugas
-            </Button>
+            {signOutAction && (
+              <form action={signOutAction}>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="ms-2 h-9 gap-1.5 rounded-full px-3.5 text-sm font-semibold"
+                >
+                  <LogOutIcon className="size-4" aria-hidden="true" />
+                  Keluar
+                </Button>
+              </form>
+            )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
         {dbError && (
           <div
             role="alert"
-            className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-100"
+            className="flex flex-col gap-2 rounded-lg border border-amber-300/80 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-100"
           >
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-start gap-2">
               <AlertTriangleIcon
-                className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300"
+                className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-400"
                 aria-hidden="true"
               />
-              <div>
-                <p className="font-semibold">
-                  Koneksi Database MySQL Perlu Dikonfigurasi
-                </p>
-                <p className="mt-0.5 text-xs text-amber-900 dark:text-amber-200">
-                  {dbError} Periksa variabel <code>DATABASE_URL</code> pada file{" "}
-                  <code>.env</code> lalu jalankan <code>pnpm db:push</code>.
-                </p>
-              </div>
+              <p>
+                <strong className="font-medium">Database tidak terhubung.</strong>{" "}
+                {dbError}
+              </p>
             </div>
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="xs"
               onClick={() => void handleRefresh()}
-              className="min-h-8 shrink-0 border-amber-300 bg-white hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900"
+              className="shrink-0"
             >
-              Coba Lagi
+              Coba lagi
             </Button>
           </div>
         )}
 
-        <SummaryCards summary={summary} />
+        <TaskOverview summary={summary} tasks={allTasks} />
 
         <UpcomingDeadlines
           tasks={allTasks}
@@ -380,16 +440,28 @@ export function TaskDashboard({
         />
 
         <section aria-labelledby="task-list-heading" className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <h2
               id="task-list-heading"
-              className="text-base font-semibold text-slate-900 dark:text-slate-100"
+              className="text-xl font-bold tracking-[-0.02em] text-ink-900 dark:text-ink-50"
             >
-              Daftar Tugas Kuliah{" "}
-              <span className="ml-1 text-sm font-normal text-slate-500 dark:text-slate-400">
-                ({filteredTasks.length} ditampilkan)
-              </span>
+              Semua tugas
             </h2>
+            <Button
+              type="button"
+              onClick={openCreateModal}
+              aria-label="Tambah Tugas"
+              className="h-10 gap-2 rounded-full px-4 text-sm font-semibold"
+            >
+              <PlusIcon className="size-4" aria-hidden="true" />
+              <span>Tambah Tugas</span>
+              <kbd
+                aria-hidden="true"
+                className="hidden rounded bg-white/15 px-1.5 font-sans text-[11px] font-medium sm:inline-block dark:bg-black/10"
+              >
+                N
+              </kbd>
+            </Button>
           </div>
 
           <TaskToolbar
@@ -398,6 +470,7 @@ export function TaskDashboard({
             sortBy={sortBy}
             viewMode={viewMode}
             searchQuery={searchQuery}
+            searchInputRef={searchInputRef}
             onStatusFilterChange={setStatusFilter}
             onPriorityFilterChange={setPriorityFilter}
             onSortByChange={setSortBy}
@@ -407,45 +480,41 @@ export function TaskDashboard({
           />
 
           {allTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                <ClipboardCheckIcon className="size-6" aria-hidden="true" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-slate-900 dark:text-slate-100">
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-ink-300 px-6 py-16 text-center dark:border-ink-800 dark:bg-ink-900/30">
+              <EmptyNotebookIllustration className="mb-5 w-44" />
+              <p className="text-sm font-medium text-ink-900 dark:text-ink-100">
                 Belum ada tugas perkuliahan
-              </h3>
-              <p className="mt-1 max-w-md text-sm text-pretty text-slate-500 dark:text-slate-400">
-                Catat tugas kuliah pertama Anda agar seluruh tenggat waktu dan
-                progres pengerjaan terpantau dengan rapi.
+              </p>
+              <p className="mt-1 max-w-sm text-xs text-ink-500 dark:text-ink-400">
+                Tekan tombol di bawah atau pintasan <kbd className="rounded border border-ink-200 px-1 font-mono text-[11px] dark:border-ink-700">N</kbd> untuk mencatat tugas baru.
               </p>
               <Button
                 type="button"
+                size="sm"
                 onClick={openCreateModal}
-                className="mt-5 min-h-9 gap-1.5 px-4"
+                className="mt-4 min-h-8 gap-1.5 px-3.5 text-xs"
               >
-                <PlusIcon className="size-4" aria-hidden="true" />
+                <PlusIcon className="size-3.5" aria-hidden="true" />
                 Tambah Tugas Pertama
               </Button>
             </div>
           ) : filteredTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex size-11 items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                <SearchXIcon className="size-5" aria-hidden="true" />
-              </div>
-              <h3 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-100">
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-ink-300 px-6 py-12 text-center dark:border-ink-800 dark:bg-ink-900/30">
+              <NoResultsIllustration className="mb-4 w-36" />
+              <p className="text-sm font-medium text-ink-900 dark:text-ink-100">
                 Tidak ada tugas yang cocok
-              </h3>
-              <p className="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">
-                Coba ubah filter status, prioritas, atau kata kunci pencarian
-                Anda.
+              </p>
+              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+                Tidak ditemukan hasil untuk filter atau kata kunci saat ini.
               </p>
               <Button
                 type="button"
                 variant="outline"
+                size="xs"
                 onClick={handleResetFilters}
-                className="mt-4 min-h-9"
+                className="mt-3 min-h-7 px-3"
               >
-                Reset Filter Pencarian
+                Reset filter
               </Button>
             </div>
           ) : viewMode === "kanban" ? (
@@ -457,11 +526,15 @@ export function TaskDashboard({
               onDeleteRequest={setTaskToDelete}
             />
           ) : (
-            <ul role="list" className="grid list-none grid-cols-1 gap-3">
+            <ul
+              role="list"
+              className="list-none border-y border-ink-200 [&>li:not(:last-child)]:border-b [&>li:not(:last-child)]:border-ink-200 dark:border-ink-800 dark:[&>li:not(:last-child)]:border-ink-800"
+            >
               {filteredTasks.map((task) => (
                 <li key={task.id}>
                   <TaskCard
                     task={task}
+                    variant="row"
                     isUpdatingStatus={updatingTaskIds.has(task.id)}
                     onStatusChange={handleStatusChange}
                     onEdit={openEditModal}
@@ -474,12 +547,14 @@ export function TaskDashboard({
         </section>
       </main>
 
-      <footer className="border-t border-slate-200/70 bg-white py-4 dark:border-slate-800 dark:bg-slate-950">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 text-xs text-slate-500 sm:px-6 dark:text-slate-400">
-          <span>Student Task Management System</span>
-          <span>Fokus pada tenggat terdekat &amp; penyelesaian tepat waktu</span>
-        </div>
-      </footer>
+      <DeleteTaskDialog
+        taskToDelete={taskToDelete}
+        isDeleting={isDeleting}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setTaskToDelete(null);
+        }}
+        onConfirmDelete={handleConfirmDelete}
+      />
 
       <TaskFormDialog
         open={formOpen}
@@ -490,15 +565,6 @@ export function TaskDashboard({
           if (!nextOpen) setEditingTask(null);
         }}
         onSubmitTask={handleSubmitTask}
-      />
-
-      <DeleteTaskDialog
-        taskToDelete={taskToDelete}
-        isDeleting={isDeleting}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setTaskToDelete(null);
-        }}
-        onConfirmDelete={handleConfirmDelete}
       />
     </div>
   );

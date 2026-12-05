@@ -5,7 +5,7 @@ Aplikasi web manajemen tugas perkuliahan modern untuk membantu mahasiswa perguru
 ## Tech Stack
 - **Framework:** Next.js 16 (App Router, React 19, TypeScript)
 - **Styling & UI:** Tailwind CSS v4 + shadcn/ui + Lucide Icons
-- **Database & ORM:** MySQL 8.0 + Prisma ORM v5.22
+- **Database & ORM:** Supabase (PostgreSQL) + Prisma ORM v5.22
 - **Validasi & Waktu:** Zod + React Hook Form + Temporal API (`temporal-polyfill`)
 - **Testing:** Vitest + React Testing Library
 
@@ -18,11 +18,13 @@ Aplikasi web manajemen tugas perkuliahan modern untuk membantu mahasiswa perguru
 
 ## Cara Menjalankan Aplikasi
 
-1. **Konfigurasi Koneksi MySQL di `.env`:**
+1. **Konfigurasi Koneksi Supabase di `.env`** (salin dari `.env.example`, isi dari Supabase Dashboard > Connect > ORMs > Prisma):
    ```env
-   DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/student_tasks_db"
+   DATABASE_URL="postgresql://...pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1"
+   DIRECT_URL="postgresql://...pooler.supabase.com:5432/postgres"
    ```
-2. **Sinkronisasi Skema Database MySQL:**
+   Untuk login (Supabase Auth), isi juga `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY`. Setiap akun hanya melihat tugasnya sendiri.
+2. **Sinkronisasi Skema Database:**
    ```bash
    pnpm db:push
    ```
@@ -38,3 +40,14 @@ Aplikasi web manajemen tugas perkuliahan modern untuk membantu mahasiswa perguru
    pnpm lint
    pnpm build
    ```
+
+## Deploy ke Vercel
+
+```bash
+vercel link
+vercel env add DATABASE_URL   # pilih Production, Preview, Development
+vercel env add DIRECT_URL
+vercel env add SUPABASE_URL
+vercel env add SUPABASE_PUBLISHABLE_KEY
+vercel --prod
+```

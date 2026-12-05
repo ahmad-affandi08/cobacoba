@@ -109,51 +109,51 @@ export function TaskFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {isEditMode ? "Ubah Data Tugas" : "Tambah Tugas Kuliah Baru"}
+            {isEditMode ? "Edit Tugas" : "Tugas Baru"}
           </DialogTitle>
           <DialogDescription>
             {isEditMode
-              ? "Perbarui rincian tugas, mata kuliah, tenggat waktu, atau status pengerjaan."
-              : "Catat tugas perkuliahan beserta batas waktu pengumpulannya."}
+              ? "Perbarui detail tugas atau jadwal pengumpulan."
+              : "Tambahkan tugas kuliah dan atur batas pengumpulannya."}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleFormSubmit} noValidate className="space-y-4 py-1">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={titleId}>
+            <Label htmlFor={titleId} className="text-xs font-medium">
               Judul Tugas{" "}
-              <span aria-hidden="true" className="text-rose-600">
+              <span aria-hidden="true" className="text-rose-500">
                 *
               </span>
             </Label>
             <Input
               id={titleId}
-              placeholder="Contoh: Analisis Kebutuhan Sistem Informasi"
+              placeholder="Mis. Laporan Praktikum Jaringan"
               required
               aria-invalid={Boolean(errors.title)}
               aria-describedby={errors.title ? titleErrorId : undefined}
-              className="min-h-10 text-base sm:text-sm"
+              className="min-h-9 text-base sm:text-sm"
               {...register("title")}
             />
             {errors.title && (
               <p
                 id={titleErrorId}
                 role="alert"
-                className="text-xs font-medium text-rose-600 dark:text-rose-400"
+                className="text-xs text-rose-600 dark:text-rose-400"
               >
                 {errors.title.message}
               </p>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={courseId}>
+              <Label htmlFor={courseId} className="text-xs font-medium">
                 Mata Kuliah{" "}
-                <span aria-hidden="true" className="text-rose-600">
+                <span aria-hidden="true" className="text-rose-500">
                   *
                 </span>
               </Label>
@@ -162,11 +162,11 @@ export function TaskFormDialog({
                 list={
                   courseSuggestions.length > 0 ? courseDatalistId : undefined
                 }
-                placeholder="Contoh: Rekayasa Perangkat Lunak"
+                placeholder="Mis. Basis Data"
                 required
                 aria-invalid={Boolean(errors.courseName)}
                 aria-describedby={errors.courseName ? courseErrorId : undefined}
-                className="min-h-10 text-base sm:text-sm"
+                className="min-h-9 text-base sm:text-sm"
                 {...register("courseName")}
               />
               {courseSuggestions.length > 0 && (
@@ -180,7 +180,7 @@ export function TaskFormDialog({
                 <p
                   id={courseErrorId}
                   role="alert"
-                  className="text-xs font-medium text-rose-600 dark:text-rose-400"
+                  className="text-xs text-rose-600 dark:text-rose-400"
                 >
                   {errors.courseName.message}
                 </p>
@@ -188,9 +188,9 @@ export function TaskFormDialog({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={deadlineId}>
-                Deadline Pengumpulan{" "}
-                <span aria-hidden="true" className="text-rose-600">
+              <Label htmlFor={deadlineId} className="text-xs font-medium">
+                Deadline{" "}
+                <span aria-hidden="true" className="text-rose-500">
                   *
                 </span>
               </Label>
@@ -200,14 +200,14 @@ export function TaskFormDialog({
                 required
                 aria-invalid={Boolean(errors.deadline)}
                 aria-describedby={errors.deadline ? deadlineErrorId : undefined}
-                className="min-h-10 text-base sm:text-sm"
+                className="min-h-9 text-base sm:text-sm"
                 {...register("deadline")}
               />
               {errors.deadline && (
                 <p
                   id={deadlineErrorId}
                   role="alert"
-                  className="text-xs font-medium text-rose-600 dark:text-rose-400"
+                  className="text-xs text-rose-600 dark:text-rose-400"
                 >
                   {errors.deadline.message}
                 </p>
@@ -215,9 +215,9 @@ export function TaskFormDialog({
             </div>
           </div>
 
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-slate-900 dark:text-slate-100">
-              Tingkat Prioritas
+          <fieldset className="space-y-1.5">
+            <legend className="text-xs font-medium text-ink-700 dark:text-ink-300">
+              Prioritas
             </legend>
             <Controller
               control={control}
@@ -235,12 +235,12 @@ export function TaskFormDialog({
                     return (
                       <div
                         key={priorityVal}
-                        className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 has-data-checked:border-slate-900 has-data-checked:bg-slate-50 dark:border-slate-800 dark:has-data-checked:border-slate-200 dark:has-data-checked:bg-slate-800/70"
+                        className="flex min-h-8 items-center gap-2 rounded-md border border-ink-200 px-2.5 py-1.5 transition-colors has-data-checked:border-ink-900 has-data-checked:bg-ink-50 dark:border-ink-800 dark:has-data-checked:border-ink-200 dark:has-data-checked:bg-ink-800/60"
                       >
                         <RadioGroupItem id={optionId} value={priorityVal} />
                         <Label
                           htmlFor={optionId}
-                          className="cursor-pointer text-xs font-medium sm:text-sm"
+                          className="cursor-pointer text-xs font-normal"
                         >
                           {TASK_PRIORITY_LABELS[priorityVal]}
                         </Label>
@@ -252,9 +252,9 @@ export function TaskFormDialog({
             />
           </fieldset>
 
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-slate-900 dark:text-slate-100">
-              Status Pengerjaan
+          <fieldset className="space-y-1.5">
+            <legend className="text-xs font-medium text-ink-700 dark:text-ink-300">
+              Status
             </legend>
             <Controller
               control={control}
@@ -272,12 +272,12 @@ export function TaskFormDialog({
                     return (
                       <div
                         key={statusVal}
-                        className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 has-data-checked:border-slate-900 has-data-checked:bg-slate-50 dark:border-slate-800 dark:has-data-checked:border-slate-200 dark:has-data-checked:bg-slate-800/70"
+                        className="flex min-h-8 items-center gap-2 rounded-md border border-ink-200 px-2.5 py-1.5 transition-colors has-data-checked:border-ink-900 has-data-checked:bg-ink-50 dark:border-ink-800 dark:has-data-checked:border-ink-200 dark:has-data-checked:bg-ink-800/60"
                       >
                         <RadioGroupItem id={optionId} value={statusVal} />
                         <Label
                           htmlFor={optionId}
-                          className="cursor-pointer text-xs font-medium"
+                          className="cursor-pointer text-xs font-normal"
                         >
                           {TASK_STATUS_LABELS[statusVal]}
                         </Label>
@@ -290,11 +290,13 @@ export function TaskFormDialog({
           </fieldset>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={descriptionId}>Deskripsi / Catatan (Opsional)</Label>
+            <Label htmlFor={descriptionId} className="text-xs font-medium">
+              Catatan <span className="font-normal text-ink-400">(opsional)</span>
+            </Label>
             <Textarea
               id={descriptionId}
-              rows={3}
-              placeholder="Catat format pengumpulan, tautan LMS, atau rincian kelompok..."
+              rows={2}
+              placeholder="Format pengumpulan, link pengumpulan, atau catatan singkat..."
               aria-invalid={Boolean(errors.description)}
               aria-describedby={
                 errors.description ? descriptionErrorId : undefined
@@ -306,7 +308,7 @@ export function TaskFormDialog({
               <p
                 id={descriptionErrorId}
                 role="alert"
-                className="text-xs font-medium text-rose-600 dark:text-rose-400"
+                className="text-xs text-rose-600 dark:text-rose-400"
               >
                 {errors.description.message}
               </p>
@@ -316,21 +318,23 @@ export function TaskFormDialog({
           <DialogFooter className="pt-2">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
+              size="sm"
               disabled={isSubmitting}
               onClick={() => onOpenChange(false)}
-              className="min-h-9"
+              className="min-h-8"
             >
               Batal
             </Button>
             <Button
               type="submit"
+              size="sm"
               disabled={isSubmitting}
-              className="min-h-9 px-4"
+              className="min-h-8 px-3.5"
             >
               {isSubmitting && (
                 <Loader2Icon
-                  className="size-4 animate-spin"
+                  className="size-3.5 animate-spin"
                   aria-hidden="true"
                 />
               )}

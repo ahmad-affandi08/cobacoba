@@ -126,7 +126,7 @@ describe("TaskDashboard UI Component Flow", () => {
     });
 
     const taskListSection = screen.getByRole("region", {
-      name: /Daftar Tugas Kuliah/i,
+      name: /Semua tugas/i,
     });
 
     expect(
@@ -153,7 +153,7 @@ describe("TaskDashboard UI Component Flow", () => {
     );
 
     const taskListSection = screen.getByRole("region", {
-      name: /Daftar Tugas Kuliah/i,
+      name: /Semua tugas/i,
     });
 
     // Search filter

@@ -37,6 +37,7 @@ interface TaskToolbarProps {
   sortBy: TaskSortValue;
   viewMode: ViewModeValue;
   searchQuery: string;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
   onStatusFilterChange: (value: StatusFilterValue) => void;
   onPriorityFilterChange: (value: PriorityFilterValue) => void;
   onSortByChange: (value: TaskSortValue) => void;
@@ -46,10 +47,10 @@ interface TaskToolbarProps {
 }
 
 const PRIORITY_FILTER_LABELS: Record<PriorityFilterValue, string> = {
-  all: "Semua Prioritas",
-  high: `Prioritas ${TASK_PRIORITY_LABELS.high}`,
-  medium: `Prioritas ${TASK_PRIORITY_LABELS.medium}`,
-  low: `Prioritas ${TASK_PRIORITY_LABELS.low}`,
+  all: "Semua prioritas",
+  high: TASK_PRIORITY_LABELS.high,
+  medium: TASK_PRIORITY_LABELS.medium,
+  low: TASK_PRIORITY_LABELS.low,
 };
 
 export function TaskToolbar({
@@ -58,6 +59,7 @@ export function TaskToolbar({
   sortBy,
   viewMode,
   searchQuery,
+  searchInputRef,
   onStatusFilterChange,
   onPriorityFilterChange,
   onSortByChange,
@@ -77,105 +79,65 @@ export function TaskToolbar({
   return (
     <search
       aria-label="Pencarian, penyaringan, dan pengurutan tugas kuliah"
-      className="space-y-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+      className="flex flex-col gap-3"
     >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            Filter Status Pengerjaan
-          </span>
-          <Tabs
-            value={statusFilter}
-            onValueChange={(val) => {
-              if (val) onStatusFilterChange(val as StatusFilterValue);
-            }}
-          >
-            <TabsList className="min-h-9 w-full flex-wrap justify-start sm:w-fit">
-              <TabsTrigger value="all" className="min-h-7 px-3">
-                Semua
-              </TabsTrigger>
-              <TabsTrigger value="todo" className="min-h-7 px-3">
-                Belum Dikerjakan
-              </TabsTrigger>
-              <TabsTrigger value="in_progress" className="min-h-7 px-3">
-                Sedang Dikerjakan
-              </TabsTrigger>
-              <TabsTrigger value="done" className="min-h-7 px-3">
-                Selesai
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
+      <Tabs
+        value={statusFilter}
+        onValueChange={(val) => {
+          if (val) onStatusFilterChange(val as StatusFilterValue);
+        }}
+      >
+        <TabsList className="min-h-9 w-full justify-start overflow-x-auto overflow-y-hidden bg-ink-100 p-0.5 sm:w-fit dark:bg-ink-900">
+          <TabsTrigger value="all" className="min-h-7 px-2.5 text-xs">
+            Semua
+          </TabsTrigger>
+          <TabsTrigger value="todo" className="min-h-7 px-2.5 text-xs">
+            Belum Dikerjakan
+          </TabsTrigger>
+          <TabsTrigger value="in_progress" className="min-h-7 px-2.5 text-xs">
+            Sedang Dikerjakan
+          </TabsTrigger>
+          <TabsTrigger value="done" className="min-h-7 px-2.5 text-xs">
+            Selesai
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
-        <div className="flex flex-col gap-1.5 sm:items-end">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            Mode Tampilan
-          </span>
-          <div
-            role="group"
-            aria-label="Pilih mode tampilan tugas"
-            className="inline-flex w-fit items-center rounded-lg border border-slate-200 bg-slate-100/70 p-0.5 dark:border-slate-800 dark:bg-slate-950"
-          >
-            <Button
-              type="button"
-              variant={viewMode === "list" ? "default" : "ghost"}
-              size="sm"
-              aria-pressed={viewMode === "list"}
-              onClick={() => onViewModeChange("list")}
-              className="min-h-7 gap-1.5 px-2.5 text-xs"
-            >
-              <LayoutListIcon className="size-3.5" aria-hidden="true" />
-              Daftar
-            </Button>
-            <Button
-              type="button"
-              variant={viewMode === "kanban" ? "default" : "ghost"}
-              size="sm"
-              aria-pressed={viewMode === "kanban"}
-              onClick={() => onViewModeChange("kanban")}
-              className="min-h-7 gap-1.5 px-2.5 text-xs"
-            >
-              <Columns3Icon className="size-3.5" aria-hidden="true" />
-              Papan Status
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:flex-wrap sm:items-end dark:border-slate-800">
-        <div className="flex flex-1 flex-col gap-1.5 sm:min-w-60">
-          <Label
-            htmlFor={searchInputId}
-            className="text-xs text-slate-600 dark:text-slate-300"
-          >
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-52 flex-1 sm:flex-initial">
+          <Label htmlFor={searchInputId} className="sr-only">
             Cari Tugas atau Mata Kuliah
           </Label>
-          <div className="relative">
-            <SearchIcon
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+          <SearchIcon
+            className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-ink-400"
+            aria-hidden="true"
+          />
+          <Input
+            ref={searchInputRef}
+            id={searchInputId}
+            name="search"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange(e.target.value)}
+            placeholder="Cari tugas atau mata kuliah..."
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="search"
+            className="min-h-8 bg-white ps-8 pe-7 text-base sm:w-56 sm:text-xs dark:bg-ink-900"
+          />
+          {!searchQuery && (
+            <kbd
               aria-hidden="true"
-            />
-            <Input
-              id={searchInputId}
-              name="search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => onSearchQueryChange(e.target.value)}
-              placeholder="Contoh: Basis Data, Makalah..."
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="search"
-              className="min-h-9 pl-9 text-base sm:text-sm"
-            />
-          </div>
+              className="pointer-events-none absolute top-1/2 end-2 hidden -translate-y-1/2 rounded border border-ink-200 bg-ink-50 px-1 font-mono text-[10px] text-ink-400 sm:inline-block dark:border-ink-800 dark:bg-ink-950"
+            >
+              /
+            </kbd>
+          )}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label
-            htmlFor={prioritySelectId}
-            className="text-xs text-slate-600 dark:text-slate-300"
-          >
+        <div>
+          <Label htmlFor={prioritySelectId} className="sr-only">
             Tingkat Prioritas
           </Label>
           <Select
@@ -186,12 +148,13 @@ export function TaskToolbar({
           >
             <SelectTrigger
               id={prioritySelectId}
-              className="min-h-9 min-w-44 bg-white dark:bg-slate-950"
+              size="sm"
+              className="min-h-8 bg-white text-xs dark:bg-ink-900"
             >
               <SelectValue>{PRIORITY_FILTER_LABELS[priorityFilter]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Semua Prioritas</SelectItem>
+              <SelectItem value="all">Semua prioritas</SelectItem>
               <SelectItem value="high">Prioritas Tinggi</SelectItem>
               <SelectItem value="medium">Prioritas Sedang</SelectItem>
               <SelectItem value="low">Prioritas Rendah</SelectItem>
@@ -199,11 +162,8 @@ export function TaskToolbar({
           </Select>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label
-            htmlFor={sortSelectId}
-            className="text-xs text-slate-600 dark:text-slate-300"
-          >
+        <div>
+          <Label htmlFor={sortSelectId} className="sr-only">
             Urutkan Berdasarkan
           </Label>
           <Select
@@ -214,12 +174,13 @@ export function TaskToolbar({
           >
             <SelectTrigger
               id={sortSelectId}
-              className="min-h-9 min-w-48 bg-white dark:bg-slate-950"
+              size="sm"
+              className="min-h-8 bg-white text-xs dark:bg-ink-900"
             >
               <SelectValue>
                 <span className="inline-flex items-center gap-1.5">
                   <ArrowUpDownIcon
-                    className="size-3.5 text-slate-500"
+                    className="size-3 text-ink-400"
                     aria-hidden="true"
                   />
                   {TASK_SORT_LABELS[sortBy]}
@@ -234,14 +195,44 @@ export function TaskToolbar({
           </Select>
         </div>
 
+        <div
+          role="group"
+          aria-label="Pilih mode tampilan tugas"
+          className="inline-flex items-center rounded-lg border border-ink-200/80 bg-white p-0.5 dark:border-ink-800 dark:bg-ink-900"
+        >
+          <Button
+            type="button"
+            variant={viewMode === "list" ? "secondary" : "ghost"}
+            size="xs"
+            aria-pressed={viewMode === "list"}
+            onClick={() => onViewModeChange("list")}
+            className="min-h-7 gap-1 px-2 text-xs"
+          >
+            <LayoutListIcon className="size-3.5" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Daftar</span>
+          </Button>
+          <Button
+            type="button"
+            variant={viewMode === "kanban" ? "secondary" : "ghost"}
+            size="xs"
+            aria-pressed={viewMode === "kanban"}
+            onClick={() => onViewModeChange("kanban")}
+            className="min-h-7 gap-1 px-2 text-xs"
+          >
+            <Columns3Icon className="size-3.5" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Papan Status</span>
+          </Button>
+        </div>
+
         {hasActiveFilter && (
           <Button
             type="button"
             variant="ghost"
+            size="xs"
             onClick={onResetFilters}
-            className="min-h-9 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-50"
+            className="min-h-7 px-2 text-xs text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
           >
-            <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+            <RotateCcwIcon className="size-3" aria-hidden="true" />
             Reset
           </Button>
         )}
